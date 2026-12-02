@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3efe6">
+  <title>Spine Viewer Studio</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3efe6;
+      --panel: #fbf9f4;
+      --ink: #252b28;
+      --muted: #686a62;
+      --line: #d9d4c9;
+      --accent: #bd4f32;
+      --accent-dark: #963a25;
+      --olive: #606853;
+      --focus: #1d6653;
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button, select, input[type="checkbox"] { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .shell { min-height: 100vh; display: grid; grid-template-rows: 66px minmax(0,1fr); }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 0 30px; border-bottom: 1px solid var(--line); background: var(--panel); }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; letter-spacing: -.03em; }
+    .brand-mark { width: 28px; height: 28px; display: grid; place-items: center; color: #fff9ec; background: var(--accent); border-radius: 8px 8px 8px 2px; font: 700 14px Georgia, serif; }
+    .header-meta { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 12px; }
+    .runtime { display: inline-flex; align-items: center; gap: 7px; }
+    .runtime::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #95a18a; }
+    .header-meta select { width: auto; min-height: 30px; padding: 0 24px 0 8px; font-size: 11px; }
+    main { display: grid; grid-template-columns: minmax(320px,1fr) 8px minmax(230px,var(--sidebar-width,314px)); min-height: 0; }
+    .workbench { padding: 26px 30px 22px; display: flex; flex-direction: column; min-width: 0; }
+    .heading-row { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; gap: 20px; }
+    .eyebrow { margin: 0 0 7px; color: var(--olive); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font: 500 clamp(24px,3vw,34px)/1.05 Georgia, "Times New Roman", serif; letter-spacing: -.04em; }
+    .subhead { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .asset-actions { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
+    .file-name { flex: 1 1 auto; min-width: 0; max-width: 230px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+    .stage { flex: 1; min-height: 440px; position: relative; overflow: hidden; touch-action: pan-y; border: 1px solid #cfc9bd; border-radius: 4px; background-color: #fbfaf6; background-image: linear-gradient(45deg,#eae7df 25%,transparent 25%),linear-gradient(-45deg,#eae7df 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eae7df 75%),linear-gradient(-45deg,transparent 75%,#eae7df 75%); background-size: 24px 24px; background-position: 0 0,0 12px,12px -12px,-12px 0; }
+    .stage:focus-within { border-color: #bcb5a8; }
+    #player { width: 100%; height: 100%; min-height: 440px; position: absolute; inset: 0; }
+    #player canvas { outline: none; }
+    .zoom-controls { position: absolute; top: 12px; right: 12px; z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #d9d4c9; border-radius: 4px; background: #fbf9f4eF; }
+    .zoom-controls button { min-width: 32px; height: 30px; padding: 0 7px; border: 0; border-radius: 2px; color: var(--ink); background: transparent; font-size: 13px; font-weight: 650; }
+    .zoom-controls button:hover:not(:disabled) { background: #eee9de; }
+    .zoom-controls #zoom-reset { min-width: 48px; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .empty-state { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; }
+    .empty-card { max-width: 360px; pointer-events: auto; }
+    .empty-glyph { width: 56px; height: 56px; margin: 0 auto 18px; display: grid; place-items: center; border: 1px solid #cbc5b8; border-radius: 50%; color: var(--accent); }
+    .empty-glyph svg { width: 31px; fill: var(--paper); stroke: var(--accent); stroke-width: 1.8; }
+    .empty-card h2 { margin: 0; font: 500 23px/1.2 Georgia,serif; }
+    .empty-card p { margin: 9px 0 18px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .primary, .secondary { min-height: 40px; padding: 0 15px; border-radius: 3px; font-size: 12px; font-weight: 650; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+    .primary { border: 1px solid var(--accent); color: white; background: var(--accent); }
+    .primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .secondary { border: 1px solid var(--line); color: var(--ink); background: var(--panel); }
+    .secondary:hover { border-color: #a7a194; }
+    .stage-note { position: absolute; left: 14px; bottom: 12px; padding: 5px 8px; color: #66685f; background: #fbf9f4d9; font-size: 10px; pointer-events: none; }
+    .drop-hint { display: none; position: absolute; inset: 12px; z-index: 3; place-items: center; border: 1px dashed var(--accent); border-radius: 4px; color: var(--accent-dark); background: #fbf9f4e8; font: 500 21px Georgia,serif; pointer-events: none; }
+    .stage.dragging .drop-hint { display: grid; }
+    .status { min-height: 22px; margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+    .status.error { color: #a63827; }
+    .panel-divider { position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+    .panel-divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: var(--line); }
+    .panel-divider:hover::after, .panel-divider:focus-visible::after, .panel-divider.dragging::after { background: var(--accent); }
+    .sidebar { min-width: 0; overflow: auto; padding: 25px 22px; border-left: 1px solid var(--line); background: #f7f4ed; }
+    .sidebar h2 { margin: 0; font: 500 21px Georgia,serif; }
+    .side-intro { margin: 6px 0 21px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .control { padding: 15px 0; border-top: 1px solid var(--line); }
+    .control label, .control-title { display: block; margin-bottom: 8px; font-size: 11px; font-weight: 700; }
+    select { width: 100%; min-height: 39px; padding: 0 34px 0 10px; border: 1px solid #cfc9bd; border-radius: 3px; color: var(--ink); background: var(--panel); font-size: 12px; }
+    select:disabled { color: #6e6b64; background: #f2efe8; cursor: not-allowed; }
+    .field-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 10px; }
+    .stat { padding: 16px 0 13px; border-top: 1px solid var(--line); }
+    .stat-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+    .stat-value { margin-top: 6px; font: 500 22px Georgia,serif; font-variant-numeric: tabular-nums; }
+    .stat-value small { color: var(--muted); font: 11px "Avenir Next", Avenir, sans-serif; }
+    .playback-bar { display: flex; justify-content: flex-end; margin: -5px 0 10px; }
+    .playback-actions { display: flex; gap: 8px; }
+    .playback-actions button { min-width: 88px; }
+    button:disabled { color: #77746c; background: #ebe7de; border-color: #d7d1c6; cursor: not-allowed; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .switch-label { margin: 0 !important; font-size: 12px !important; font-weight: 600 !important; }
+    .switch { position: relative; width: 38px; height: 22px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
+    .switch span { position: absolute; inset: 0; border: 1px solid #aaa596; border-radius: 11px; background: #e4e0d7; transition: .18s; pointer-events: none; }
+    .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #29251f2b; transition: .18s; }
+    .switch input:checked + span { background: var(--olive); border-color: var(--olive); }
+    .switch input:checked + span::after { transform: translateX(16px); }
+    .switch input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .helper { margin: 8px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .suggestion { margin-top: 25px; padding: 13px 13px 14px; border-left: 2px solid var(--accent); background: #eee9de; }
+    .suggestion strong { display: block; margin-bottom: 5px; color: var(--accent-dark); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+    .suggestion p { margin: 0; color: #5f6059; font-size: 11px; line-height: 1.5; }
+    #file-input { display: none; }
+    .hidden { display: none !important; }
+    @media (max-width: 820px) {
+      main { grid-template-columns: minmax(0,1fr); }
+      .panel-divider { display: none; }
+      .workbench { padding: 22px 20px 14px; }
+      .stage { min-height: 48vh; }
+      #player { min-height: 48vh; }
+      .sidebar { border-top: 1px solid var(--line); border-left: 0; padding: 20px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 20px; }
+      .sidebar > h2, .sidebar > .side-intro, .suggestion { grid-column: 1 / -1; }
+      .sidebar > .control:first-of-type { border-top: 1px solid var(--line); }
+    }
+    @media (max-width: 520px) {
+      header { padding: 0 16px; }
+      .header-meta { gap: 8px; font-size: 10px; }
+      .header-meta span:last-child { display: none; }
+      .workbench { padding: 19px 14px 12px; }
+      .heading-row { align-items: start; flex-direction: column; gap: 8px; }
+      .stage, #player { min-height: 43vh; }
+      .sidebar { padding: 18px 14px; grid-template-columns: 1fr; }
+      .sidebar > h2, .sidebar > .side-intro, .suggestion { grid-column: auto; }
+      .file-name { max-width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>Spine Viewer</span></div>
+      <div class="header-meta"><label class="runtime" for="runtime-select">Runtime <select id="runtime-select" aria-label="Versi runtime Spine"><option>3.8</option><option>4.0</option><option>4.1</option><option selected>4.2</option><option>4.3</option></select></label><span>Pratinjau lokal</span></div>
+    </header>
+    <main>
+      <section class="workbench" aria-labelledby="page-title">
+        <div class="heading-row">
+          <div><p class="eyebrow">Ruang kerja animasi</p><h1 id="page-title">Ruang pratinjau</h1><p class="subhead">Periksa gerak, skin, dan transparansi aset Spine.</p></div>
+          <div class="asset-actions"><span id="file-name" class="file-name">Belum ada aset dimuat</span><button id="replace-button" class="secondary" type="button">Ganti aset</button></div>
+        </div>
+        <div id="stage" class="stage" aria-label="Kanvas pratinjau animasi Spine">
+          <div id="player"></div>
+          <div class="zoom-controls" role="group" aria-label="Kontrol zoom pratinjau">
+            <button id="zoom-out" type="button" aria-label="Perkecil pratinjau" title="Perkecil">−</button>
+            <button id="zoom-reset" type="button" aria-label="Atur zoom ke 100%" title="Atur ulang zoom">100%</button>
+            <button id="zoom-in" type="button" aria-label="Perbesar pratinjau" title="Perbesar">+</button>
+          </div>
+          <div id="empty-state" class="empty-state">
+            <div class="empty-card">
+              <div class="empty-glyph" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M10 33 34 11M12 13l19 19"/><circle cx="10" cy="34" r="4"/><circle cx="34" cy="10" r="4"/><circle cx="12" cy="12" r="3"/><circle cx="32" cy="32" r="3"/></svg></div>
+              <h2>Mulai dari ekspor Spine</h2>
+              <p>Pilih file skeleton JSON atau SKEL, atlas, dan semua gambar teksturnya. File tetap diproses di browser ini.</p>
+              <button id="upload-button" class="primary" type="button">Pilih file aset</button>
+            </div>
+          </div>
+          <div class="drop-hint" aria-hidden="true">Lepaskan file untuk memuat aset</div>
+          <span class="stage-note">Checkerboard · latar transparan</span>
+        </div>
+        <div class="playback-bar"><div class="playback-actions"><button id="play-button" class="primary" type="button" disabled>Play</button><button id="pause-button" class="secondary" type="button" disabled>Pause</button></div></div>
+        <p id="status" class="status" role="status" aria-live="polite">Pilih skeleton, atlas, dan tekstur dalam satu kali unggah.</p>
+  <input id="file-input" type="file" multiple accept=".json,.skel,.atlas,.atlas.txt,.png,.webp,.jpg,.jpeg" aria-label="Pilih file skeleton, atlas, dan tekstur">
+      </section>
+      <div id="panel-divider" class="panel-divider" role="separator" aria-label="Ubah lebar panel kontrol" aria-orientation="vertical" aria-valuemin="230" aria-valuemax="600" aria-valuenow="314" tabindex="0"></div>
+      <aside class="sidebar" aria-labelledby="controls-title">
+        <h2 id="controls-title">Kontrol animasi</h2>
+        <p class="side-intro">Pilih pose yang ingin diperiksa. Versi JSON dideteksi otomatis. Untuk SKEL, pilih versi ekspornya di header.</p>
+        <div class="control"><label for="animation-select">Animasi</label><select id="animation-select" disabled><option>Unggah aset untuk mulai</option></select><div class="field-meta"><span id="animation-count">0 animasi</span><span>Track 0</span></div></div>
+        <div class="control"><label for="skin-select">Skin</label><select id="skin-select" disabled><option>Unggah aset untuk mulai</option></select></div>
+        <div class="stat"><div class="stat-label">Durasi animasi</div><div id="duration" class="stat-value">-- <small>detik</small></div></div>
+        <div class="control"><div class="switch-row"><label class="switch-label" for="loop-toggle">Loop playback</label><label class="switch" aria-label="Loop playback"><input id="loop-toggle" type="checkbox" checked disabled><span></span></label></div><p class="helper">Loop adalah pilihan playback, bukan properti permanen di data animasi Spine.</p></div>
+        <div class="control"><div class="switch-row"><label class="switch-label" for="pma-toggle">Premultiplied alpha</label><label class="switch" aria-label="Premultiplied alpha"><input id="pma-toggle" type="checkbox" checked disabled><span></span></label></div><p class="helper">Biasanya aktif untuk mengurangi garis atau seam pada tepi transparan.</p></div>
+        <div class="suggestion"><strong>Perilaku playback</strong><p>Play menjalankan animasi sekali atau berulang sesuai pilihan Loop. Pause mempertahankan pose saat ini.</p></div>
+      </aside>
+    </main>
+  </div>
+  <script>
+    const input = document.querySelector("#file-input");
+    const stage = document.querySelector("#stage");
+    const playerHost = document.querySelector("#player");
+    const emptyState = document.querySelector("#empty-state");
+    const status = document.querySelector("#status");
+    const animationSelect = document.querySelector("#animation-select");
+    const skinSelect = document.querySelector("#skin-select");
+    const duration = document.querySelector("#duration");
+    const loopToggle = document.querySelector("#loop-toggle");
+    const pmaToggle = document.querySelector("#pma-toggle");
+    const runtimeSelect = document.querySelector("#runtime-select");
+    const playButton = document.querySelector("#play-button");
+    const pauseButton = document.querySelector("#pause-button");
+    const zoomInButton = document.querySelector("#zoom-in");
+    const zoomOutButton = document.querySelector("#zoom-out");
+    const zoomResetButton = document.querySelector("#zoom-reset");
+    const panelDivider = document.querySelector("#panel-divider");
+    let selectedFiles = [];
+    let activePlayer = null;
+    let animationData = [];
+    let generation = 0;
+    let loadedRuntimeVersion = null;
+    let playbackComplete = false;
+    let runtimeLoadPromise = null;
+    let previewZoom = 1;
+    const touchPoints = new Map();
+    let pinchDistance = 0;
+
+    function setSidebarWidth(width) {
+      const mainWidth = document.querySelector("main").clientWidth;
+      const maxWidth = Math.max(230, Math.min(600, mainWidth - 328));
+      const nextWidth = Math.max(230, Math.min(maxWidth, width));
+      document.querySelector("main").style.setProperty("--sidebar-width", `${nextWidth}px`);
+      panelDivider.setAttribute("aria-valuemax", String(Math.round(maxWidth)));
+      panelDivider.setAttribute("aria-valuenow", String(Math.round(nextWidth)));
+    }
+
+    panelDivider.addEventListener("pointerdown", event => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      panelDivider.setPointerCapture(event.pointerId);
+      panelDivider.classList.add("dragging");
+    });
+    panelDivider.addEventListener("pointermove", event => {
+      if (!panelDivider.hasPointerCapture(event.pointerId)) return;
+      const mainRight = document.querySelector("main").getBoundingClientRect().right;
+      setSidebarWidth(mainRight - event.clientX);
+    });
+    function stopPanelResize(event) {
+      if (panelDivider.hasPointerCapture(event.pointerId)) panelDivider.releasePointerCapture(event.pointerId);
+      panelDivider.classList.remove("dragging");
+    }
+    panelDivider.addEventListener("pointerup", stopPanelResize);
+    panelDivider.addEventListener("pointercancel", stopPanelResize);
+    panelDivider.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const width = Number(panelDivider.getAttribute("aria-valuenow"));
+      setSidebarWidth(width + (event.key === "ArrowLeft" ? -16 : 16));
+    });
+    window.addEventListener("resize", () => setSidebarWidth(Number(panelDivider.getAttribute("aria-valuenow"))));
+
+    document.querySelector("#upload-button").addEventListener("click", () => input.click());
+    document.querySelector("#replace-button").addEventListener("click", () => input.click());
+    input.addEventListener("change", () => { if (input.files.length) loadFiles([...input.files]); });
+    runtimeSelect.addEventListener("change", () => {
+      if (selectedFiles.length) loadFiles(selectedFiles, { animation: animationSelect.value, skin: skinSelect.value });
+    });
+    for (const type of ["dragenter", "dragover"]) stage.addEventListener(type, event => { event.preventDefault(); stage.classList.add("dragging"); });
+    for (const type of ["dragleave", "drop"]) stage.addEventListener(type, event => { event.preventDefault(); stage.classList.remove("dragging"); });
+    stage.addEventListener("drop", event => { if (event.dataTransfer.files.length) loadFiles([...event.dataTransfer.files]); });
+    loopToggle.addEventListener("change", () => setCurrentAnimation());
+    playButton.addEventListener("click", () => {
+      if (!activePlayer || !animationSelect.value) return;
+      if (playbackComplete) {
+        activePlayer.setAnimation(animationSelect.value, loopToggle.checked);
+        playbackComplete = false;
+      }
+      activePlayer.play();
+      syncPlaybackButtons();
+    });
+    pauseButton.addEventListener("click", () => {
+      if (!activePlayer) return;
+      activePlayer.pause();
+      syncPlaybackButtons();
+    });
+    zoomInButton.addEventListener("click", () => setPreviewZoom(previewZoom * 1.2));
+    zoomOutButton.addEventListener("click", () => setPreviewZoom(previewZoom / 1.2));
+    zoomResetButton.addEventListener("click", () => setPreviewZoom(1));
+    stage.addEventListener("wheel", event => {
+      if (!activePlayer || event.target.closest(".zoom-controls")) return;
+      event.preventDefault();
+      setPreviewZoom(previewZoom * Math.exp(-event.deltaY * 0.001));
+    }, { passive: false });
+    stage.addEventListener("pointerdown", event => {
+      if (!activePlayer || event.pointerType !== "touch" || event.target.closest(".zoom-controls")) return;
+      stage.setPointerCapture(event.pointerId);
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size === 2) pinchDistance = getPinchDistance();
+    });
+    stage.addEventListener("pointermove", event => {
+      if (!touchPoints.has(event.pointerId)) return;
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size !== 2) return;
+      const nextDistance = getPinchDistance();
+      if (pinchDistance > 0) setPreviewZoom(previewZoom * nextDistance / pinchDistance);
+      pinchDistance = nextDistance;
+      event.preventDefault();
+    });
+    function endTouch(event) {
+      touchPoints.delete(event.pointerId);
+      pinchDistance = touchPoints.size === 2 ? getPinchDistance() : 0;
+      if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+    }
+    stage.addEventListener("pointerup", endTouch);
+    stage.addEventListener("pointercancel", endTouch);
+    pmaToggle.addEventListener("change", () => {
+      if (selectedFiles.length) loadFiles(selectedFiles, { animation: animationSelect.value, skin: skinSelect.value });
+    });
+    animationSelect.addEventListener("change", () => {
+      const item = animationData.find(animation => animation.name === animationSelect.value);
+      duration.innerHTML = `${item ? item.duration.toFixed(2) : "--"} <small>detik</small>`;
+      setCurrentAnimation();
+    });
+    skinSelect.addEventListener("change", () => {
+      if (!activePlayer) return;
+      activePlayer.skeleton.setSkinByName(skinSelect.value);
+      activePlayer.skeleton.setSlotsToSetupPose();
+      setCurrentAnimation();
+    });
+
+    function setStatus(message, isError = false) {
+      status.textContent = message;
+      status.classList.toggle("error", isError);
+    }
+
+    function fileDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error(`Tidak dapat membaca ${file.name}.`));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function ensureSpineRuntime(version) {
+      if (loadedRuntimeVersion === version && (window.spine?.SkeletonJson || window.spine?.webgl?.AssetManager)) return;
+      if (runtimeLoadPromise) {
+        await runtimeLoadPromise;
+        if (loadedRuntimeVersion !== version) return ensureSpineRuntime(version);
+        return;
+      }
+      if (loadedRuntimeVersion && loadedRuntimeVersion !== version) {
+        window.spine = undefined;
+        loadedRuntimeVersion = null;
+      }
+      runtimeLoadPromise = new Promise((resolve, reject) => {
+        const legacy = version === "3.8";
+        const scriptGroups = legacy
+          ? [
+              ["https://cdn.jsdelivr.net/gh/EsotericSoftware/spine-runtimes@3.8/spine-ts/build/spine-webgl.js"],
+              ["https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/3.8/spine-ts/build/spine-webgl.js"]
+            ]
+          : [[
+              `https://unpkg.com/@esotericsoftware/spine-core@${version}.*/dist/iife/spine-core.js`,
+              `https://unpkg.com/@esotericsoftware/spine-webgl@${version}.*/dist/iife/spine-webgl.js`
+            ]];
+        let groupIndex = 0;
+        function loadNextGroup() {
+          if (groupIndex >= scriptGroups.length) {
+            reject(new Error(`Runtime Spine WebGL ${version} tidak dapat diunduh. Periksa koneksi atau ekspor dengan versi Spine yang runtime-nya tersedia.`));
+            return;
+          }
+          const group = scriptGroups[groupIndex];
+          let scriptIndex = 0;
+          function loadNextScript() {
+            if (scriptIndex >= group.length) {
+              if (window.spine?.SkeletonJson && (window.spine?.AssetManager || window.spine?.webgl?.AssetManager)) {
+                loadedRuntimeVersion = version;
+                resolve();
+              } else {
+                groupIndex += 1;
+                loadNextGroup();
+              }
+              return;
+            }
+            const script = document.createElement("script");
+            let timer;
+            const retryGroup = () => {
+              clearTimeout(timer);
+              script.remove();
+              groupIndex += 1;
+              loadNextGroup();
+            };
+            script.onload = () => {
+              clearTimeout(timer);
+              scriptIndex += 1;
+              loadNextScript();
+            };
+            script.onerror = retryGroup;
+            script.src = group[scriptIndex];
+            document.head.append(script);
+            timer = setTimeout(retryGroup, 10000);
+          }
+          loadNextScript();
+        }
+        loadNextGroup();
+      });
+      try {
+        await runtimeLoadPromise;
+      } finally {
+        runtimeLoadPromise = null;
+      }
+      if (loadedRuntimeVersion !== version) return ensureSpineRuntime(version);
+    }
+
+    async function createSpinePreview(skeletonFile, atlasFile, rawDataURIs) {
+      const runtime = window.spine;
+      const webgl = runtime.webgl || runtime;
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("aria-label", "Pratinjau animasi Spine");
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.display = "block";
+      playerHost.replaceChildren(canvas);
+
+      const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: pmaToggle.checked }) || canvas.getContext("experimental-webgl", { alpha: true, premultipliedAlpha: pmaToggle.checked });
+      if (!gl) throw new Error("Browser ini tidak menyediakan WebGL untuk menampilkan animasi Spine.");
+
+      const context = webgl.ManagedWebGLRenderingContext ? new webgl.ManagedWebGLRenderingContext(gl) : gl;
+      const assetManager = new webgl.AssetManager(context);
+      for (const [name, uri] of Object.entries(rawDataURIs)) assetManager.setRawDataURI(name, uri);
+      assetManager.loadTextureAtlas(atlasFile.name);
+      if (/\.json$/i.test(skeletonFile.name)) assetManager.loadText(skeletonFile.name);
+      else assetManager.loadBinary(skeletonFile.name);
+
+      await new Promise((resolve, reject) => {
+        let pollId;
+        const timeout = setTimeout(() => {
+          cancelAnimationFrame(pollId);
+          reject(new Error("Pemuatan aset Spine melewati batas waktu."));
+        }, 30000);
+        function checkAssets() {
+          if (assetManager.hasErrors?.()) {
+            clearTimeout(timeout);
+            cancelAnimationFrame(pollId);
+            reject(new Error(Object.values(assetManager.getErrors?.() || {}).join(" ") || "Runtime tidak dapat membaca atlas atau tekstur."));
+          } else if (assetManager.isLoadingComplete()) {
+            clearTimeout(timeout);
+            cancelAnimationFrame(pollId);
+            resolve();
+          } else pollId = requestAnimationFrame(checkAssets);
+        }
+        checkAssets();
+      });
+
+      const atlasData = assetManager.get(atlasFile.name);
+      const attachmentLoader = new runtime.AtlasAttachmentLoader(atlasData);
+      const skeletonReader = /\.json$/i.test(skeletonFile.name)
+        ? new runtime.SkeletonJson(attachmentLoader)
+        : new runtime.SkeletonBinary(attachmentLoader);
+      const skeletonData = skeletonReader.readSkeletonData(assetManager.get(skeletonFile.name));
+      const skeleton = new runtime.Skeleton(skeletonData);
+      const offset = new runtime.Vector2();
+      const size = new runtime.Vector2();
+      skeleton.setToSetupPose();
+      skeleton.updateWorldTransform(runtime.Physics?.update);
+      if (skeleton.getBounds) skeleton.getBounds(offset, size, []);
+      const width = Number.isFinite(size.x) && size.x > 0 ? size.x : (skeletonData.width || 1);
+      const height = Number.isFinite(size.y) && size.y > 0 ? size.y : (skeletonData.height || 1);
+      const centerX = offset.x + width / 2;
+      const centerY = offset.y + height / 2;
+      const state = new runtime.AnimationState(new runtime.AnimationStateData(skeletonData));
+      const renderer = webgl.SceneRenderer
+        ? new webgl.SceneRenderer(canvas, context)
+        : {
+            shader: webgl.Shader.newTwoColoredTextured(gl),
+            batcher: new webgl.PolygonBatcher(gl),
+            skeletonRenderer: new webgl.SkeletonRenderer(gl),
+            mvp: new webgl.Matrix4()
+          };
+      let disposed = false;
+      let frameId = 0;
+      let lastFrame = performance.now();
+      let zoom = 1;
+      const preview = {
+        skeleton,
+        animationState: state,
+        paused: true,
+        onFrame: null,
+        setAnimation(name, loop) { state.setAnimation(0, name, loop); },
+        setZoom(value) { zoom = value; },
+        play() { preview.paused = false; },
+        pause() { preview.paused = true; },
+        dispose() {
+          disposed = true;
+          cancelAnimationFrame(frameId);
+          renderer.dispose?.();
+          renderer.shader?.dispose?.();
+          renderer.batcher?.dispose?.();
+          assetManager.dispose?.();
+          canvas.remove();
+        }
+      };
+
+      function draw() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const canvasWidth = Math.max(1, Math.round(canvas.clientWidth * dpr));
+        const canvasHeight = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+          canvas.width = canvasWidth;
+          canvas.height = canvasHeight;
+        }
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (renderer.drawSkeleton) {
+          renderer.resize(webgl.ResizeMode?.Fit ?? 2, width, height);
+          renderer.camera.zoom = 1 / zoom;
+          renderer.camera.position.x = centerX;
+          renderer.camera.position.y = centerY;
+          renderer.skeletonRenderer.premultipliedAlpha = pmaToggle.checked;
+          renderer.begin();
+          renderer.drawSkeleton(skeleton);
+          renderer.end();
+        } else {
+          const scale = Math.max(width / canvas.width, height / canvas.height) * 1.15 / zoom;
+          const viewWidth = canvas.width * scale;
+          const viewHeight = canvas.height * scale;
+          renderer.mvp.ortho2d(centerX - viewWidth / 2, centerY - viewHeight / 2, viewWidth, viewHeight);
+          renderer.shader.bind();
+          renderer.shader.setUniformi(webgl.Shader.SAMPLER, 0);
+          renderer.shader.setUniform4x4f(webgl.Shader.MVP_MATRIX, renderer.mvp.values);
+          renderer.batcher.begin(renderer.shader);
+          renderer.skeletonRenderer.premultipliedAlpha = pmaToggle.checked;
+          renderer.skeletonRenderer.draw(renderer.batcher, skeleton);
+          renderer.batcher.end();
+          renderer.shader.unbind();
+        }
+      }
+
+      function render(now) {
+        if (disposed) return;
+        frameId = requestAnimationFrame(render);
+        const delta = Math.min((now - lastFrame) / 1000, 0.1);
+        lastFrame = now;
+        if (!preview.paused) state.update(delta);
+        state.apply(skeleton);
+        skeleton.updateWorldTransform(runtime.Physics?.update);
+        preview.onFrame?.(preview);
+        draw();
+      }
+      frameId = requestAnimationFrame(render);
+      return preview;
+    }
+
+    async function loadFiles(files, previousSelection = {}) {
+      const currentGeneration = ++generation;
+      const skeleton = files.find(file => /\.json$/i.test(file.name)) || files.find(file => /\.skel$/i.test(file.name));
+      const atlas = files.find(file => /\.atlas(?:\.txt)?$/i.test(file.name));
+      const textures = files.filter(file => /\.(png|webp|jpe?g)$/i.test(file.name));
+      if (!skeleton || !atlas || !textures.length) {
+        setStatus("Pilih satu file .json atau .skel, satu .atlas atau .atlas.txt, dan setidaknya satu gambar tekstur.", true);
+        return;
+      }
+      if (new Set(files.map(file => file.name)).size !== files.length) {
+        setStatus("Ada nama file duplikat. Pilih satu folder ekspor Spine yang lengkap.", true);
+        return;
+      }
+      selectedFiles = files;
+      previewZoom = 1;
+      syncZoomControls();
+      emptyState.classList.add("hidden");
+      document.querySelector("#file-name").textContent = skeleton.name;
+      setStatus("Memeriksa ekspor Spine…");
+      if (activePlayer) { activePlayer.dispose?.(); activePlayer = null; }
+      playbackComplete = false;
+      syncPlaybackButtons();
+      playerHost.replaceChildren();
+      try {
+        if (/\.json$/i.test(skeleton.name)) {
+          const skeletonJson = JSON.parse(await skeleton.text());
+          const detectedVersion = skeletonJson.skeleton?.spine?.match(/^(\d+\.\d+)/)?.[1];
+          if (detectedVersion) {
+            if (!["3.8", "4.0", "4.1", "4.2", "4.3"].includes(detectedVersion)) {
+              throw new Error(`File ini diekspor dengan Spine ${skeletonJson.skeleton.spine}. Viewer mendukung Spine 3.8 dan 4.0 sampai 4.3.`);
+            }
+            runtimeSelect.value = detectedVersion;
+          }
+        }
+        setStatus(`Mengunduh runtime Spine WebGL ${runtimeSelect.value}…`);
+        await ensureSpineRuntime(runtimeSelect.value);
+        if (currentGeneration !== generation) return;
+        setStatus("Membaca atlas dan tekstur…");
+        const dataFiles = await Promise.all([skeleton, atlas, ...textures].map(async file => [file.name, await fileDataURL(file)]));
+        if (currentGeneration !== generation) return;
+        const rawDataURIs = Object.fromEntries(dataFiles);
+        const atlasText = await atlas.text();
+        const atlasLines = atlasText.split(/\r?\n/).map(line => line.trim());
+        const atlasPages = atlasLines.filter((line, index) => /\.(png|webp|jpe?g)$/i.test(line) && atlasLines.slice(index + 1).find(next => next)?.startsWith("size:"));
+        const textureURLs = new Map(dataFiles.filter(([name]) => textures.some(file => file.name === name)));
+        for (const page of atlasPages) {
+          const texture = textures.find(file => file.name === page || file.name === page.split("/").pop());
+          if (!texture) throw new Error(`Tekstur “${page}” tidak ditemukan. Sertakan semua gambar dari atlas.`);
+          rawDataURIs[page] = textureURLs.get(texture.name);
+        }
+        setStatus("Menyiapkan canvas Spine…");
+        activePlayer = await createSpinePreview(skeleton, atlas, rawDataURIs);
+        if (currentGeneration !== generation) { activePlayer.dispose(); activePlayer = null; return; }
+        activePlayer.setZoom(previewZoom);
+        syncZoomControls();
+        animationData = activePlayer.skeleton.data.animations.map(animation => ({ name: animation.name, duration: animation.duration })).sort((a, b) => a.name.localeCompare(b.name));
+        fillSelect(animationSelect, animationData.map(item => item.name), "Tidak ada animasi");
+        const skins = activePlayer.skeleton.data.skins.map(skin => skin.name);
+        fillSelect(skinSelect, skins, "Tidak ada skin");
+        animationSelect.disabled = !animationData.length;
+        skinSelect.disabled = !skins.length;
+        const skin = skins.includes(previousSelection.skin) ? previousSelection.skin : skins[0];
+        if (skin) {
+          skinSelect.value = skin;
+          activePlayer.skeleton.setSkinByName(skin);
+          activePlayer.skeleton.setSlotsToSetupPose();
+        }
+        loopToggle.disabled = !animationData.length;
+        pmaToggle.disabled = false;
+        document.querySelector("#animation-count").textContent = `${animationData.length} animasi`;
+        if (animationData.length) {
+          const animation = animationData.find(item => item.name === previousSelection.animation) || animationData[0];
+          animationSelect.value = animation.name;
+          duration.innerHTML = `${animation.duration.toFixed(2)} <small>detik</small>`;
+          activePlayer.setAnimation(animation.name, loopToggle.checked);
+        }
+        activePlayer.onFrame = player => {
+          const entry = player.animationState.getCurrent(0);
+          if (entry && !entry.loop && entry.trackTime >= entry.animation.duration) playbackComplete = true;
+          syncPlaybackButtons();
+          if (entry && loopToggle.checked !== entry.loop) loopToggle.checked = entry.loop;
+          const currentSkin = player.skeleton.skin?.name;
+          if (currentSkin && skinSelect.value !== currentSkin) skinSelect.value = currentSkin;
+        };
+        playbackComplete = false;
+        syncPlaybackButtons();
+        setStatus(`${animationData.length} animasi dan ${skins.length} skin siap. Tekan Play untuk mulai.`);
+      } catch (error) {
+        activePlayer = null;
+        syncZoomControls();
+        if (currentGeneration === generation) playerHost.replaceChildren();
+        if (currentGeneration === generation) setStatus(error.message || "File aset tidak dapat dibaca.", true);
+      }
+    }
+
+    function fillSelect(select, values, emptyLabel) {
+      select.replaceChildren();
+      if (!values.length) {
+        const option = document.createElement("option"); option.textContent = emptyLabel; select.append(option); return;
+      }
+      for (const value of values) {
+        const option = document.createElement("option"); option.value = value; option.textContent = value; select.append(option);
+      }
+    }
+
+    function setCurrentAnimation() {
+      if (!activePlayer || !animationSelect.value) return;
+      const wasPaused = activePlayer.paused;
+      activePlayer.setAnimation(animationSelect.value, loopToggle.checked);
+      if (wasPaused) activePlayer.pause();
+      playbackComplete = false;
+      syncPlaybackButtons();
+    }
+
+    function syncPlaybackButtons() {
+      const playing = Boolean(activePlayer && !activePlayer.paused && !playbackComplete);
+      const canPlay = Boolean(activePlayer && animationData.length && animationSelect.value);
+      playButton.disabled = !canPlay || (playing && !playbackComplete);
+      pauseButton.disabled = !playing;
+    }
+
+    function setPreviewZoom(value) {
+      previewZoom = Math.max(0.25, Math.min(4, value));
+      activePlayer?.setZoom(previewZoom);
+      syncZoomControls();
+    }
+
+    function getPinchDistance() {
+      const [first, second] = [...touchPoints.values()];
+      return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+
+    function syncZoomControls() {
+      zoomResetButton.textContent = `${Math.round(previewZoom * 100)}%`;
+      zoomInButton.disabled = !activePlayer || previewZoom >= 4;
+      zoomOutButton.disabled = !activePlayer || previewZoom <= 0.25;
+      zoomResetButton.disabled = !activePlayer || previewZoom === 1;
+    }
+  </script>
+</body>
+</html>
